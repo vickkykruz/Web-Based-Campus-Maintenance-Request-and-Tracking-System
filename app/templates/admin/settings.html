@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import csrf %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Settings</h1><p class="muted">Departments, locations and fault categories used in requests.</p></div></div>
+
+<div class="detail-grid">
+  <section class="card">
+    <h2>Departments</h2>
+    <ul class="plain">{% for d in departments %}<li>{{ d.name }}</li>{% endfor %}</ul>
+    <form method="post" action="{{ url_for('admin.add_setting', kind='department') }}" class="row-form">{{ csrf() }}
+      <input name="name" placeholder="New department" required><button class="btn btn-secondary">Add</button></form>
+  </section>
+  <section class="card">
+    <h2>Fault categories</h2>
+    <ul class="plain">{% for c in categories %}
+      <li class="spread">{{ c.name }} {% if not c.active %}<span class="muted small">(hidden)</span>{% endif %}
+        <form method="post" action="{{ url_for('admin.toggle_setting', kind='category', item_id=c.id) }}">{{ csrf() }}<button class="btn btn-ghost btn-sm">{{ 'Hide' if c.active else 'Show' }}</button></form></li>{% endfor %}</ul>
+    <form method="post" action="{{ url_for('admin.add_setting', kind='category') }}" class="row-form">{{ csrf() }}
+      <input name="name" placeholder="New category" required><button class="btn btn-secondary">Add</button></form>
+  </section>
+</div>
+
+<section class="card">
+  <h2>Locations</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Location</th><th>Type</th><th>Department (HOD responsible)</th><th></th></tr></thead>
+    <tbody>{% for l in locations %}
+      <tr {% if not l.active %}class="muted"{% endif %}><td>{{ l.name }}</td><td>{{ l.loc_type }}</td><td>{{ l.department }}</td>
+        <td><form method="post" action="{{ url_for('admin.toggle_setting', kind='location', item_id=l.id) }}">{{ csrf() }}<button class="btn btn-ghost btn-sm">{{ 'Hide' if l.active else 'Show' }}</button></form></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <form method="post" action="{{ url_for('admin.add_setting', kind='location') }}" class="grid-4">{{ csrf() }}
+    <input name="name" placeholder="Location name, e.g. LT 2" required>
+    <select name="loc_type" required>{% for t in loc_types %}<option>{{ t }}</option>{% endfor %}</select>
+    <select name="department_id" required>{% for d in departments %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}</select>
+    <button class="btn btn-secondary">Add location</button>
+  </form>
+</section>
+{% endblock %}

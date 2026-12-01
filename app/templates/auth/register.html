@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block title %}Create an account{% endblock %}
+{% block content %}
+<div class="narrow">
+  <form method="post" class="card">
+    <h1>Create a requester account</h1>
+    <p class="muted">Your account will be active once the System Administrator has checked your matriculation or staff number.</p>
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>Full name<input name="full_name" value="{{ form.full_name }}" required></label>
+    <label>Email address<input type="email" name="email" value="{{ form.email }}" required></label>
+    <fieldset class="choice">
+      <legend>I am a</legend>
+      <label class="inline"><input type="radio" name="requester_type" value="student" {% if form.requester_type != 'staff' %}checked{% endif %}> Student</label>
+      <label class="inline"><input type="radio" name="requester_type" value="staff" {% if form.requester_type == 'staff' %}checked{% endif %}> Member of staff</label>
+    </fieldset>
+    <label>Matriculation or staff number<input name="id_number" value="{{ form.id_number }}" required></label>
+    <div class="grid-2">
+      <label>Password<input type="password" name="password" minlength="8" required></label>
+      <label>Confirm password<input type="password" name="confirm" minlength="8" required></label>
+    </div>
+    <button class="btn btn-primary btn-block">Create account</button>
+    <p class="muted center">Already registered? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+  </form>
+</div>
+{% endblock %}

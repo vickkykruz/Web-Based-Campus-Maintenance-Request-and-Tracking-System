@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import status, priority %}
+{% block title %}My jobs{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>My jobs</h1><p class="muted">Jobs assigned to you, most urgent first.</p></div></div>
+
+<h2 class="section-title">To do ({{ active|length }})</h2>
+{% if active %}
+<div class="list">
+  {% for r in active %}
+  <a class="list-item" href="{{ url_for('requests.detail', request_id=r.id) }}">
+    <div class="li-main">
+      <span class="ref">{{ r.ref_no }}</span>
+      <strong>{{ r.category_name }} fault, {{ r.location_name }}</strong>
+      <span class="muted small">{{ r.department_name }}</span>
+      <span class="muted small clamp">{{ r.description }}</span>
+    </div>
+    <div class="li-side">{{ priority(r.priority) }}{{ status(r.status) }}</div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}<div class="card empty"><p>No jobs waiting for you.</p></div>{% endif %}
+
+{% if done %}
+<h2 class="section-title">Completed</h2>
+<div class="list">
+  {% for r in done %}
+  <a class="list-item" href="{{ url_for('requests.detail', request_id=r.id) }}">
+    <div class="li-main"><span class="ref">{{ r.ref_no }}</span><strong>{{ r.category_name }} fault, {{ r.location_name }}</strong></div>
+    <div class="li-side">{{ status(r.status) }}</div>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

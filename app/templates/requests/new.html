@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import csrf %}
+{% block title %}Report a fault{% endblock %}
+{% block content %}
+<div class="narrow">
+  <form method="post" class="card">
+    <h1>Report a fault</h1>
+    <p class="muted">Your request goes to the Head of Department responsible for the location you choose.</p>
+    {{ csrf() }}
+    <label>Location
+      <select name="location_id" required>
+        <option value="">Choose where the fault is</option>
+        {% set ns = namespace(dept=None) %}
+        {% for l in locations %}
+          {% if l.department != ns.dept %}{% if ns.dept %}</optgroup>{% endif %}<optgroup label="{{ l.department }}">{% set ns.dept = l.department %}{% endif %}
+          <option value="{{ l.id }}" {% if (form.get('location_id') or 0)|int == l.id %}selected{% endif %}>{{ l.name }} ({{ l.loc_type }})</option>
+        {% endfor %}
+        {% if ns.dept %}</optgroup>{% endif %}
+      </select>
+    </label>
+    <fieldset class="choice">
+      <legend>Type of fault</legend>
+      {% for c in categories %}
+      <label class="pill"><input type="radio" name="category_id" value="{{ c.id }}" required {% if (form.get('category_id') or 0)|int == c.id %}checked{% endif %}> {{ c.name }}</label>
+      {% endfor %}
+    </fieldset>
+    <label>Describe the problem
+      <textarea name="description" rows="5" minlength="10" required placeholder="For example: Two chairs in the second row have broken legs and cannot be used.">{{ form.description }}</textarea>
+    </label>
+    <p class="muted small">Be specific about where the fault is (for example, which tap or which row of seats) so the worker can find it quickly.</p>
+    <button class="btn btn-primary btn-block">Submit request</button>
+  </form>
+</div>
+{% endblock %}

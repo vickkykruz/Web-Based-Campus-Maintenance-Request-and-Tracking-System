@@ -1,0 +1,189 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import status, priority, csrf %}
+{% block title %}{{ req.ref_no }}{% endblock %}
+{% block content %}
+{% set role = g.user.role %}
+{% set steps = ['Submitted','Under Review','Prioritised','Assigned','In Progress','Resolved','Closed'] %}
+{% set pos = {'Returned for Clarification': 1, 'Rejected': -1}.get(req.status, steps.index(req.status) if req.status in steps else 0) %}
+
+<div class="page-head">
+  <div>
+    <span class="ref">{{ req.ref_no }}</span>
+    <h1>{{ req.category_name }} fault, {{ req.location_name }}</h1>
+    <div class="badges">{{ status(req.status) }} {{ priority(req.priority) }}</div>
+  </div>
+  <a class="btn btn-ghost" href="{{ url_for('auth.index') }}">Back</a>
+</div>
+
+{% if req.status != 'Rejected' %}
+<ol class="stepper">
+  {% for s in steps %}
+  <li class="{% if loop.index0 < pos or req.status == 'Closed' %}done{% elif loop.index0 == pos %}current{% endif %}">
+    <span class="dot"></span><span class="step-label">{{ s }}</span>
+  </li>
+  {% endfor %}
+</ol>
+{% endif %}
+
+<div class="detail-grid">
+  <section class="card">
+    <h2>Request details</h2>
+    <dl class="facts">
+      <dt>Location</dt><dd>{{ req.location_name }} ({{ req.loc_type }})</dd>
+      <dt>Department</dt><dd>{{ req.department_name }}</dd>
+      <dt>Fault category</dt><dd>{{ req.category_name }}</dd>
+      <dt>Reported by</dt><dd>{{ req.requester_name }}</dd>
+      <dt>Submitted</dt><dd>{{ req.created_at }}</dd>
+      <dt>Assigned to</dt><dd>{% if req.assignee_name %}{{ req.assignee_name }}{% if req.assignee_is_contractor %} <span class="muted">(contractor, {{ req.assignee_company }})</span>{% endif %}{% else %}<span class="muted">Not yet assigned</span>{% endif %}</dd>
+      {% if req.worker_name %}<dt>Work carried out by</dt><dd>{{ req.worker_name }}</dd>{% endif %}
+      {% if req.resolved_at %}<dt>Resolved</dt><dd>{{ req.resolved_at }}</dd>{% endif %}
+      {% if req.closed_at %}<dt>{{ 'Rejected' if req.status == 'Rejected' else 'Closed' }}</dt><dd>{{ req.closed_at }}</dd>{% endif %}
+    </dl>
+    <h3>Description</h3>
+    <p class="desc">{{ req.description }}</p>
+    {% if req.resolution_note %}<h3>Work done</h3><p class="desc">{{ req.resolution_note }}</p>{% endif %}
+    {% if req.rejection_reason %}<div class="flash flash-error"><strong>Reason for rejection:</strong> {{ req.rejection_reason }}</div>{% endif %}
+  </section>
+
+  <section class="card actions">
+    <h2>Next step</h2>
+
+    {# ------------------------------------------------ HOD #}
+    {% if role == 'hod' %}
+      {% if req.status == 'Submitted' %}
+        <p>A new request is waiting for your review.</p>
+        <form method="post" action="{{ url_for('requests.action', request_id=req.id, name='start_review') }}">{{ csrf() }}<button class="btn btn-primary btn-block">Start review</button></form>
+      {% endif %}
+
+      {% if req.status == 'Under Review' %}
+        <form method="post" action="{{ url_for('requests.action', request_id=req.id, name='priority') }}" class="action-box">
+          {{ csrf() }}
+          <h3>Set priority</h3>
+          {% for p, hint in [('Urgent','Immediate safety risk, e.g. exposed wiring or a major leak'),('High','Prevents a room or facility from being used'),('Normal','Affects use, but the facility is still usable'),('Low','Minor or cosmetic')] %}
+          <label class="radio-row"><input type="radio" name="priority" value="{{ p }}" required> <span>{{ priority(p) }} <span class="muted small">{{ hint }}</span></span></label>
+          {% endfor %}
+          <button class="btn btn-primary btn-block">Save priority</button>
+        </form>
+        <details class="action-box"><summary>Return for clarification</summary>
+          <form method="post" action="{{ url_for('requests.action', request_id=req.id, name='return') }}">{{ csrf() }}
+            <label>What information is missing?<textarea name="note" rows="3" required></textarea></label>
+            <button class="btn btn-secondary">Return to requester</button></form>
+        </details>
+      {% endif %}
+
+      {% if req.status in ['Submitted', 'Under Review'] %}
+        <details class="action-box"><summary>Reject request</summary>
+          <form method="post" action="{{ url_for('requests.action', request_id=req.id, name='reject') }}">{{ csrf() }}
+            <label>Reason (for example, duplicate of another request)<textarea name="reason" rows="3" required></textarea></label>
+            <button class="btn btn-danger">Reject request</button></form>
+        </details>
+      {% endif %}
+
+      {% if req.status in ['Prioritised', 'Assigned'] %}
+        <form method="post" action="{{ url_for('requests.action', request_id=req.id, name='assign') }}" class="action-box">
+          {{ csrf() }}
+          <h3>{{ 'Reassign' if req.status == 'Assigned' else 'Assign' }} the job</h3>
+          <select name="worker_id" required>
+            <option value="">Choose a worker or contractor</option>
+            <optgroup label="In-house maintenance staff">
+              {% for w in workers if not w.is_contractor %}<option value="{{ w.id }}" {% if w.id == req.assigned_to %}selected{% endif %}>{{ w.full_name }}</option>{% endfor %}
+            </optgroup>
+            <optgroup label="Contractors">
+              {% for w in workers if w.is_contractor %}<option value="{{ w.id }}" {% if w.id == req.assigned_to %}selected{% endif %}>{{ w.full_name }} ({{ w.company_name }})</option>{% endfor %}
+            </optgroup>
+          </select>
+          <button class="btn btn-primary btn-block">{{ 'Reassign' if req.status == 'Assigned' else 'Assign' }}</button>
+        </form>
+      {% endif %}
+
+      {% if req.status in ['Prioritised', 'Assigned', 'In Progress'] %}
+        <details class="action-box"><summary>Change priority</summary>
+          <form method="post" action="{{ url_for('requests.action', request_id=req.id, name='priority') }}">{{ csrf() }}
+            <select name="priority">{% for p in PRIORITIES %}<option {% if p == req.priority %}selected{% endif %}>{{ p }}</option>{% endfor %}</select>
+            <button class="btn btn-secondary">Update priority</button></form>
+        </details>
+      {% endif %}
+
+      {% if req.status == 'In Progress' %}<p class="muted">The assigned worker is carrying out the job.</p>{% endif %}
+
+      {% if req.status == 'Resolved' %}
+        {% if req.requester_confirmed %}
+          <p>The requester has confirmed the fault is fixed.</p>
+        {% elif can_close %}
+          <p>The requester has not responded for {{ close_days }} days. Check the work before closing.</p>
+        {% else %}
+          <p class="muted">Waiting for the requester to confirm the repair. If they do not respond within {{ close_days }} days of resolution, you can close the request after checking the work.</p>
+        {% endif %}
+        {% if can_close %}
+        <form method="post" action="{{ url_for('requests.action', request_id=req.id, name='close') }}">{{ csrf() }}<button class="btn btn-primary btn-block">Close request</button></form>
+        {% endif %}
+      {% endif %}
+    {% endif %}
+
+    {# ------------------------------------------------ Maintenance #}
+    {% if role == 'maintenance' %}
+      {% if req.status == 'Assigned' %}
+        <p>This job has been assigned to you.</p>
+        <form method="post" action="{{ url_for('requests.action', request_id=req.id, name='start_work') }}">{{ csrf() }}<button class="btn btn-primary btn-block">Start work</button></form>
+      {% elif req.status == 'In Progress' %}
+        <form method="post" action="{{ url_for('requests.action', request_id=req.id, name='note') }}" class="action-box">{{ csrf() }}
+          <h3>Add a progress note</h3>
+          <textarea name="note" rows="2" required placeholder="For example: Waiting for replacement tap from store."></textarea>
+          <button class="btn btn-secondary">Add note</button></form>
+        <form method="post" action="{{ url_for('requests.action', request_id=req.id, name='resolve') }}" class="action-box">{{ csrf() }}
+          <h3>Mark as resolved</h3>
+          <label>Work done<textarea name="resolution_note" rows="3" required></textarea></label>
+          {% if g.user.is_contractor %}<label>Name of the worker who carried out the job<input name="worker_name" required></label>{% endif %}
+          <button class="btn btn-primary btn-block">Mark as resolved</button></form>
+      {% elif req.status == 'Resolved' %}
+        <p class="muted">You have marked this job as resolved. It will be closed after the requester confirms the repair.</p>
+      {% else %}
+        <p class="muted">No action needed from you.</p>
+      {% endif %}
+    {% endif %}
+
+    {# ------------------------------------------------ Requester #}
+    {% if role == 'requester' %}
+      {% if req.status == 'Returned for Clarification' %}
+        <div class="flash flash-warning"><strong>The HOD needs more information:</strong> {{ req.clarification_note }}</div>
+        <form method="post" action="{{ url_for('requests.action', request_id=req.id, name='resubmit') }}">{{ csrf() }}
+          <label>Updated description<textarea name="description" rows="5" required>{{ req.description }}</textarea></label>
+          <button class="btn btn-primary btn-block">Resubmit request</button></form>
+      {% elif req.status == 'Resolved' and not req.requester_confirmed %}
+        <p><strong>The worker says this fault has been fixed.</strong> Please check and let us know.</p>
+        <form method="post" action="{{ url_for('requests.action', request_id=req.id, name='confirm_fixed') }}" class="action-box">{{ csrf() }}
+          <input name="comment" placeholder="Optional comment">
+          <button class="btn btn-primary btn-block">Yes, it is fixed</button></form>
+        <details class="action-box"><summary>No, it is not fixed</summary>
+          <form method="post" action="{{ url_for('requests.action', request_id=req.id, name='not_fixed') }}">{{ csrf() }}
+            <label>What is still wrong?<textarea name="comment" rows="3" required></textarea></label>
+            <button class="btn btn-danger">Report not fixed</button></form>
+        </details>
+      {% elif req.status == 'Resolved' %}
+        <p class="muted">Thank you for confirming. The HOD will now close this request.</p>
+      {% elif req.status == 'Closed' %}
+        <p>This request is closed.</p>
+      {% elif req.status == 'Rejected' %}
+        <p class="muted">This request was rejected. You can submit a new request if the fault remains.</p>
+      {% else %}
+        <p class="muted">Your request is with the {{ 'HOD' if req.status in ['Submitted','Under Review','Prioritised'] else 'maintenance team' }}. You will see each update here.</p>
+      {% endif %}
+    {% endif %}
+
+    {% if role == 'admin' %}<p class="muted">Administrators can view requests but do not take part in the workflow.</p>{% endif %}
+  </section>
+</div>
+
+<section class="card">
+  <h2>Status history</h2>
+  <ol class="timeline">
+    {% for h in history|reverse %}
+    <li>
+      <div class="tl-head">{{ status(h.to_status) }}<span class="muted small">{{ h.created_at }}</span></div>
+      <div>{{ h.note or '' }}</div>
+      <div class="muted small">by {{ h.full_name }} ({{ {'requester':'Requester','hod':'HOD','maintenance':'Maintenance','admin':'Administrator'}[h.role] }})</div>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+{% endblock %}

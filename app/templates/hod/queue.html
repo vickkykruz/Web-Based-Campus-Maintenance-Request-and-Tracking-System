@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import status, priority %}
+{% block title %}Request queue{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Request queue</h1><p class="muted">{{ dept }}. New requests first, then by priority.</p></div>
+</div>
+
+<div class="stats">
+  <a class="stat {% if view == 'Submitted' %}active{% endif %}" href="?view=Submitted"><span>{{ counts['Submitted'] }}</span>New</a>
+  <a class="stat {% if view == 'Under Review' %}active{% endif %}" href="?view=Under+Review"><span>{{ counts['Under Review'] }}</span>Under review</a>
+  <a class="stat {% if view == 'Prioritised' %}active{% endif %}" href="?view=Prioritised"><span>{{ counts['Prioritised'] }}</span>To assign</a>
+  <a class="stat {% if view == 'workers' %}active{% endif %}" href="?view=workers"><span>{{ counts['Assigned'] + counts['In Progress'] }}</span>With workers</a>
+  <a class="stat {% if view == 'Resolved' %}active{% endif %}" href="?view=Resolved"><span>{{ counts['Resolved'] }}</span>To close</a>
+</div>
+
+<div class="tabs">
+  <a href="?view=open" class="{% if view == 'open' %}active{% endif %}">All open ({{ open_total }})</a>
+  {% for s in STATUSES %}<a href="?view={{ s|urlencode }}" class="{% if view == s %}active{% endif %}">{{ s }}</a>{% endfor %}
+</div>
+
+{% if rows %}
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Reference</th><th>Fault</th><th>Location</th><th>Priority</th><th>Status</th><th>Assigned to</th><th>Submitted</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr onclick="location.href='{{ url_for('requests.detail', request_id=r.id) }}'">
+    <td><a href="{{ url_for('requests.detail', request_id=r.id) }}">{{ r.ref_no }}</a></td>
+    <td>{{ r.category_name }}<div class="muted small clamp">{{ r.description }}</div></td>
+    <td>{{ r.location_name }}</td>
+    <td>{{ priority(r.priority) }}</td>
+    <td>{{ status(r.status) }}{% if r.status == 'Resolved' and r.requester_confirmed %}<div class="small ok">Confirmed by requester</div>{% endif %}</td>
+    <td>{{ r.assignee_name or '' }}</td>
+    <td class="nowrap">{{ r.created_at[:10] }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<div class="card empty"><p>No requests here.</p></div>
+{% endif %}
+{% endblock %}

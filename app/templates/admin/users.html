@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import csrf %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Users</h1><p class="muted">Verify new requesters and create staff accounts.</p></div></div>
+
+<section class="card">
+  <h2>Waiting for verification ({{ pending|length }})</h2>
+  {% if pending %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Name</th><th>Email</th><th>Type</th><th>Matric / staff no.</th><th>Registered</th><th></th></tr></thead>
+    <tbody>{% for u in pending %}
+    <tr><td>{{ u.full_name }}</td><td>{{ u.email }}</td><td>{{ u.requester_type|capitalize }}</td><td>{{ u.id_number }}</td><td class="nowrap">{{ u.created_at[:10] }}</td>
+      <td><form method="post" action="{{ url_for('admin.user_status', user_id=u.id, op='verify') }}">{{ csrf() }}<button class="btn btn-primary btn-sm">Verify</button></form></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="muted">No accounts waiting.</p>{% endif %}
+</section>
+
+<details class="card" {% if not everyone|selectattr('role','ne','requester')|list|length > 1 %}open{% endif %}>
+  <summary><h2 class="inline-h">Create a staff account</h2></summary>
+  <p class="muted">HOD, maintenance and administrator accounts can only be created here.</p>
+  <form method="post" action="{{ url_for('admin.create_staff') }}">
+    {{ csrf() }}
+    <div class="grid-2">
+      <label>Full name<input name="full_name" required></label>
+      <label>Email address<input type="email" name="email" required></label>
+      <label>Role
+        <select name="role" required>
+          <option value="hod">Head of Department</option>
+          <option value="maintenance">Maintenance personnel</option>
+          <option value="admin">System Administrator</option>
+        </select>
+      </label>
+      <label>Department (HODs only)
+        <select name="department_id"><option value="">None</option>{% for d in departments %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}</select>
+      </label>
+      <label>Staff number (optional)<input name="id_number"></label>
+      <label>Temporary password<input type="password" name="password" minlength="8" required></label>
+    </div>
+    <label class="inline"><input type="checkbox" name="is_contractor" value="1"> This maintenance account is for a contractor</label>
+    <label>Contractor's company name<input name="company_name"></label>
+    <button class="btn btn-primary">Create account</button>
+  </form>
+</details>
+
+<section class="card">
+  <h2>All accounts</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Details</th><th>Status</th><th></th></tr></thead>
+    <tbody>{% for u in everyone %}
+    <tr>
+      <td>{{ u.full_name }}</td><td>{{ u.email }}</td>
+      <td>{{ {'requester':'Requester','hod':'HOD','maintenance':'Maintenance','admin':'Administrator'}[u.role] }}</td>
+      <td class="small">{% if u.role == 'hod' %}{{ u.department_name }}{% elif u.role == 'maintenance' %}{{ 'Contractor, ' ~ u.company_name if u.is_contractor else 'In-house' }}{% elif u.role == 'requester' %}{{ u.requester_type|capitalize }}, {{ u.id_number }}{% endif %}</td>
+      <td>{% if u.is_active %}<span class="badge status-closed">Active</span>{% else %}<span class="badge status-submitted">Inactive</span>{% endif %}</td>
+      <td>{% if u.id != g.user.id %}<form method="post" action="{{ url_for('admin.user_status', user_id=u.id, op='deactivate' if u.is_active else 'activate') }}">{{ csrf() }}<button class="btn btn-ghost btn-sm">{{ 'Deactivate' if u.is_active else 'Activate' }}</button></form>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}

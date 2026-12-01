@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Maintenance Requests{% endblock %} | SACOETEC</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="{{ url_for('auth.index') }}">
+      <span class="brand-mark">SM</span>
+      <span class="brand-text"><strong>Campus Maintenance</strong><small>SACOETEC</small></span>
+    </a>
+    {% if g.user %}
+    <nav class="nav">
+      {% if g.user.role == 'requester' %}
+        <a href="{{ url_for('requests.my_requests') }}">My requests</a>
+        <a href="{{ url_for('requests.new') }}" class="nav-cta">Report a fault</a>
+      {% elif g.user.role == 'hod' %}
+        <a href="{{ url_for('hod.queue') }}">Request queue</a>
+        <a href="{{ url_for('reports.summary') }}">Reports</a>
+      {% elif g.user.role == 'maintenance' %}
+        <a href="{{ url_for('maintenance.jobs') }}">My jobs</a>
+      {% elif g.user.role == 'admin' %}
+        <a href="{{ url_for('admin.users') }}">Users</a>
+        <a href="{{ url_for('admin.settings') }}">Settings</a>
+        <a href="{{ url_for('reports.summary') }}">Reports</a>
+      {% endif %}
+    </nav>
+    <div class="who">
+      <span class="who-name">{{ g.user.full_name }}<small>{{ {'requester':'Requester','hod':'Head of Department','maintenance':('Contractor' if g.user.is_contractor else 'Maintenance'),'admin':'System Administrator'}[g.user.role] }}</small></span>
+      <a href="{{ url_for('auth.change_password') }}" class="link-small">Password</a>
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <button class="btn-link">Log out</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+</header>
+<main class="wrap">
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+    <div class="flash flash-{{ category }}">{{ message }}</div>
+  {% endfor %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="wrap footer">Web-Based Campus Maintenance Request and Tracking System, Sikiru Adetona College of Education, Science and Technology</footer>
+</body>
+</html>

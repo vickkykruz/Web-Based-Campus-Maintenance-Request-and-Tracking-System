@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}Log in{% endblock %}
+{% block content %}
+<div class="auth">
+  <div class="auth-intro">
+    <h1>Report campus faults in one place</h1>
+    <p>Students and staff can report broken furniture, electrical faults and water problems in classrooms, offices, toilets and laboratories, then follow each request until it is fixed.</p>
+  </div>
+  <form method="post" class="card auth-card">
+    <h2>Log in</h2>
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>Email address<input type="email" name="email" required autofocus></label>
+    <label>Password<input type="password" name="password" required></label>
+    <button class="btn btn-primary btn-block">Log in</button>
+    <p class="muted center">New student or staff member? <a href="{{ url_for('auth.register') }}">Create an account</a></p>
+  </form>
+</div>
+{% endblock %}
